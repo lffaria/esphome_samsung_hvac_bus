@@ -25,6 +25,7 @@ namespace esphome
     {
     public:
       climate::ClimateTraits traits();
+      void apply_custom_modes();
       void control(const climate::ClimateCall &call);
       void apply_fanmode_from_device(FanMode value);
       void apply_altmode_from_device(const AltModeDesc &mode);
@@ -37,6 +38,7 @@ namespace esphome
     protected:
       void set_alt_mode_by_name(ProtocolRequest &request, const AltModeName &name);
       bool map_auto_to_heat_cool_{false};
+      std::vector<const char *> custom_presets_;
     };
 
     class Samsung_AC_Number : public number::Number
@@ -326,6 +328,7 @@ namespace esphome
         climate = value;
         climate->device = this;
         climate->set_map_auto_to_heat_cool(map_auto_to_heat_cool_);
+        climate->apply_custom_modes();
       }
 
       void update_target_temperature(float value)

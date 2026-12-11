@@ -32,34 +32,15 @@ namespace esphome
                                         climate::CLIMATE_FAN_MIDDLE,
                                         climate::CLIMATE_FAN_LOW,
                                         climate::CLIMATE_FAN_AUTO});
-
-        static const char *CUSTOM_FAN_MODES[] = {"Turbo"};
-        traits.set_supported_custom_fan_modes(CUSTOM_FAN_MODES);
       }
 
       {
         auto supported = device->get_supported_alt_modes();
-        if (!supported->empty())
+        for (const AltModeDesc &mode : *supported)
         {
-          std::vector<const char *> custom_presets;
-
-          for (const AltModeDesc &mode : *supported)
-          {
-            auto preset = altmodename_to_preset(mode.name);
-            if (preset.has_value())
-            {
-              traits.add_supported_preset(preset.value());
-            }
-            else
-            {
-              custom_presets.push_back(mode.name.c_str());
-            }
-          }
-
-          if (!custom_presets.empty())
-          {
-            traits.set_supported_custom_presets(custom_presets);
-          }
+          auto preset = altmodename_to_preset(mode.name);
+          if (preset.has_value())
+            traits.add_supported_preset(preset.value());
         }
       }
 
@@ -80,6 +61,27 @@ namespace esphome
       }
 
       return traits;
+    }
+
+    // Custom fan modes / presets live on the Climate entity since ESPHome 2026.4
+    // (ClimateTraits setters were removed in 2026.11). The entity keeps pointers,
+    // so the storage must outlive it: custom_presets_ is a member.
+    void Samsung_AC_Climate::apply_custom_modes()
+    {
+      if (device->supports_fan_modes())
+      {
+        static const char *const CUSTOM_FAN_MODES[] = {"Turbo"};
+        this->set_supported_custom_fan_modes(CUSTOM_FAN_MODES);
+      }
+
+      this->custom_presets_.clear();
+      for (const AltModeDesc &mode : *device->get_supported_alt_modes())
+      {
+        if (!altmodename_to_preset(mode.name).has_value())
+          this->custom_presets_.push_back(mode.name.c_str());
+      }
+      if (!this->custom_presets_.empty())
+        this->set_supported_custom_presets(this->custom_presets_);
     }
 
     void Samsung_AC_Climate::control(const climate::ClimateCall &call)
